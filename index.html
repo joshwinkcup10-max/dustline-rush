@@ -1261,7 +1261,7 @@ function updateEnemies(dt) {
   for (var pi in enemyPools) {
     var pool = enemyPools[pi];
     for (var j = 0; j < pool.length; j++) {
-      var e = pool[i];
+      var e = pool[j];
       if (!e.active || e.dying) continue;
       if (boss && e === boss && state.bossActive) continue;
       var t = ENEMY_TYPES[e.type];

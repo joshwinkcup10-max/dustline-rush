@@ -72,6 +72,29 @@
   #upflash { position:absolute; top:40%; left:50%; transform:translate(-50%,0); color:#ffd23e; font-weight:900;
     font-size:clamp(16px, 4vw, 24px); letter-spacing:0.15em; text-shadow:0 2px 8px #000; opacity:0; transition:opacity 0.4s, transform 0.09s; white-space:nowrap; }
   #flash { position:fixed; inset:0; background:radial-gradient(ellipse at center, rgba(255,40,20,0.35), rgba(160,10,0,0.5)); opacity:0; transition:opacity 0.25s; pointer-events:none; z-index:6; }
+    #vig { position:fixed; inset:0; pointer-events:none; z-index:4;
+    background:radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(0,0,0,0.42) 100%); }
+  #redvig { position:fixed; inset:0; pointer-events:none; z-index:6; opacity:0; transition:opacity 0.3s;
+    background:radial-gradient(ellipse at center, rgba(255,0,0,0) 40%, rgba(180,10,0,0.55) 100%); }
+  #streaks { position:fixed; inset:0; pointer-events:none; z-index:4; opacity:0; transition:opacity 0.5s;
+    background:repeating-linear-gradient(90deg, rgba(255,255,255,0.05) 0 2px, rgba(255,255,255,0) 2px 90px); }
+  #combo { position:absolute; top:20%; left:50%; transform:translate(-50%,0); color:#ffd23e; font-weight:900;
+    font-size:clamp(20px,5vw,30px); letter-spacing:0.12em; text-shadow:0 2px 8px #000; opacity:0; transition:opacity 0.2s; }
+  #loadWrap { position:fixed; inset:0; z-index:40; background:#140d07; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; gap:18px; transition:opacity 0.5s; }
+  #loadBar { width:min(60vw,300px); height:8px; border-radius:4px; background:rgba(255,180,90,0.15); overflow:hidden; }
+  #loadFill { height:100%; width:0%; background:linear-gradient(90deg,#ff9438,#ffd98a); transition:width 0.3s; }
+  #loadTxt { color:#b8a488; letter-spacing:0.3em; font-size:12px; }
+  .ach { background:rgba(255,255,255,0.04); border:1px solid rgba(255,180,90,0.18); border-radius:10px; padding:10px 14px; margin:8px 0; }
+  .ach.lock { opacity:0.45; }
+  .achname { font-weight:800; letter-spacing:0.1em; color:#ffd98a; font-size:14px; }
+  .achdesc { color:#a89478; font-size:12px; margin-top:2px; }
+  .title { animation:titlePulse 3.2s ease-in-out infinite; }
+  @keyframes titlePulse { 0%,100% { filter:brightness(1); } 50% { filter:brightness(1.22); } }
+  .screen { transition:opacity 0.28s ease; }
+  .screen.in { opacity:1; }
+  .screen.off { opacity:0; }
+  .mbtn { transition:transform 0.12s; }
   .hint { position:absolute; bottom:calc(14px + env(safe-area-inset-bottom)); left:50%; transform:translateX(-50%);
     color:rgba(232,221,204,0.55); font-size:11px; letter-spacing:0.2em; text-shadow:0 1px 3px #000; }
 </style>
@@ -92,9 +115,36 @@
   <div id="bossBar"><div id="bossName"></div><div id="bossOuter"><div id="bossFill"></div></div></div>
   <div id="warn"></div>
   <div id="upflash"></div>
+  <div id="combo"></div>
   <div class="hint">DRAG TO STEER &nbsp;·&nbsp; GUNS AUTO-FIRE</div>
 </div>
+<div class="screen" id="ach"><div class="panel"><div class="screenhead">ACHIEVEMENTS</div><div id="achList"></div><button class="mbtn" id="btnAchBack">BACK</button></div></div>
+
+<div class="screen" id="credits"><div class="panel" style="text-align:center">
+  <div class="screenhead">CREDITS</div>
+  <div class="howto">DUSTLINE RUSH<br><br>built from scratch in a single html file<br>3d engine: three.js (bundled)<br>art, music and sound: all procedural, no assets<br>design and code: Fo for Josh Winkcup<br>testing: Josh<br><br>thanks for playing</div>
+  <button class="mbtn" id="btnCreditsBack">BACK</button>
+</div></div>
+
+<div class="screen" id="confirmQuit"><div class="panel" style="text-align:center">
+  <div class="screenhead">QUIT RUN?</div>
+  <div class="howto" style="margin-top:0">Your run ends now.<br>Salvage collected so far banks.</div>
+  <button class="mbtn danger" id="btnQuitYes">QUIT</button>
+  <button class="mbtn ghost" id="btnQuitNo">KEEP DRIVING</button>
+</div></div>
+
+<div class="screen" id="victory"><div class="panel" style="text-align:center">
+  <div class="screenhead" style="color:#ffd98a">YOU ESCAPED THE DUSTLINE</div>
+  <div id="victoryStats"></div>
+  <button class="mbtn" id="btnVictoryGo">KEEP DRIVING</button>
+  <button class="mbtn ghost" id="btnVictoryEnd">BANK AND END RUN</button>
+</div></div>
+
 <div id="flash"></div>
+<div id="vig"></div>
+<div id="redvig"></div>
+<div id="streaks"></div>
+<div id="loadWrap"><div class="title" style="font-size:42px">DUSTLINE RUSH</div><div id="loadBar"><div id="loadFill"></div></div><div id="loadTxt">LOADING</div></div>
 
 <div class="screen" id="menu" style="display:flex">
   <div class="title">DUSTLINE<br>RUSH</div>
@@ -104,6 +154,8 @@
     <div class="statline"><span>SCRAP BANKED</span><b id="menuSalvage">0</b></div>
     <button class="mbtn" id="btnPlay">DRIVE</button>
     <button class="mbtn ghost" id="btnGarage">GARAGE</button>
+    <button class="mbtn ghost" id="btnAch">ACHIEVEMENTS</button>
+    <button class="mbtn ghost" id="btnCredits">CREDITS</button>
     <button class="mbtn ghost" id="btnSettings">SETTINGS</button>
     <div class="howto">Steer with A / D, arrow keys, drag, or a controller.<br>Your gun fires on its own. Green gates upgrade you —<br>pick a side. Death banks your salvage.</div>
     <div id="bootErr" style="display:none; color:#ff8a7a; font-size:13px; margin-top:10px; text-align:center"></div>
@@ -129,6 +181,8 @@
     <div class="setrow"><label>GRAPHICS</label>
       <select id="rQual"><option value="auto">AUTO</option><option value="low">LOW</option><option value="med">MEDIUM</option><option value="high">HIGH</option></select>
     </div>
+    <div class="setrow"><label>DRAG ZONE</label><input type="range" id="rZone" min="8" max="30"><span class="val" id="vZone"></span></div>
+    <div class="setrow"><label>VIBRATION</label><input type="checkbox" id="rHaptics" class="switch"></div>
     <div class="setrow"><label>CAMERA SHAKE</label><input type="checkbox" id="rShake" class="switch"></div>
     <button class="mbtn" id="btnSettingsBack">BACK</button>
   </div>
@@ -191,7 +245,8 @@ var SAVE_KEY = 'dustline_save_v1';
 var DEFAULT_SAVE = {
   salvage: 0, best: 0, runs: 0, kills: 0,
   up: { engine: 0, plating: 0, ammo: 0, magnet: 0, rig: 0 },
-  set: { master: 0.8, music: 0.5, sfx: 0.9, qual: 'auto', sens: 1.0, shake: true }
+  set: { master: 0.8, music: 0.5, sfx: 0.9, qual: 'auto', sens: 1.0, shake: true, zone: 0.16, haptics: true },
+  ach: {}, totals: { kills: 0, crits: 0, gates: 0, runs: 0, boss: 0 }
 };
 function loadSave() {
   try {
@@ -293,26 +348,76 @@ var AudioSys = {
   ui: function () { this.tone(520, 0.06, 'square', 0.15); },
   bossRoar: function () { this.tone(70, 1.2, 'sawtooth', 0.5, 45); this.noise(1.0, 200, 'lowpass', 0.6, 1.2); },
   death: function () { this.tone(300, 0.8, 'sawtooth', 0.4, 40); this.noise(0.9, 180, 'lowpass', 0.7, 1.2); },
-  // minimal dark synthwave pulse so it never feels silent
+  // procedural synthwave soundtrack: kick, snare, hats, bass, arp, pad
+  seqStep: 0, seqT: 0, bpm: 118, musicMode: 'menu',
+  setMode: function (m) { if (this.musicMode !== m) { this.musicMode = m; this.seqStep = 0; } },
   musicTick: function (dt, intensity) {
     if (!this.ctx || !this.musicPlaying) return;
-    this.musicTimer -= dt;
-    if (this.musicTimer > 0) return;
-    this.musicTimer = 0.5;
-    var roots = [55, 55, 65.4, 49];
-    var root = roots[this.musicStep % 4]; this.musicStep++;
+    var bpm = this.musicMode === 'menu' ? 96 : (118 + intensity * 14);
+    var spb = 60 / bpm / 4; // 16th note
+    this.seqT -= dt;
+    if (this.seqT > 0) return;
+    this.seqT += spb;
+    var step = this.seqStep; this.seqStep++;
+    var bar = Math.floor(step / 16) % 4;
+    var st = step % 16;
+    var roots = [55, 65.41, 49, 58.27]; // A C G Bb
+    var root = roots[bar];
     var t = this.ctx.currentTime;
-    var o = this.ctx.createOscillator(); o.type = 'triangle'; o.frequency.value = root;
-    var g = this.ctx.createGain(); g.gain.setValueAtTime(0.18, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.48);
-    o.connect(g); g.connect(this.music); o.start(t); o.stop(t + 0.5);
-    if (this.musicStep % 2 === 1) {
-      var o2 = this.ctx.createOscillator(); o2.type = 'triangle'; o2.frequency.value = root * (intensity > 0.5 ? 3 : 2);
-      var g2 = this.ctx.createGain(); g2.gain.setValueAtTime(0.07, t); g2.gain.exponentialRampToValueAtTime(0.001, t + 0.4);
-      o2.connect(g2); g2.connect(this.music); o2.start(t); o2.stop(t + 0.45);
+    var play = this.musicMode !== 'menu';
+    // kick: every 4 steps (4-on-floor) in play
+    if (play && st % 4 === 0) { this.kick(t, intensity); }
+    // snare: steps 4 and 12
+    if (play && (st === 4 || st === 12)) { this.noiseMusic(0.14, 0.14 + intensity * 0.1, 1800, 'bandpass'); }
+    // hats: offbeats
+    if (play && st % 4 === 2) { this.noiseMusic(0.045, 0.06 + intensity * 0.05, 8000, 'highpass'); }
+    // bass: 8ths root pattern
+    if (st % 2 === 0) {
+      var bnote = root * (st === 6 || st === 14 ? 1.5 : 1);
+      this.bass(t, bnote, spb * 1.7, this.musicMode === 'menu' ? 0.10 : 0.15);
     }
-    if (intensity > 0.3 && this.musicStep % 2 === 0) { this.noiseMusic(0.06, 0.1); }
+    // pad chord every bar
+    if (st === 0) { this.pad(t, root, spb * 15); }
+    // arp lead: kicks in with intensity, minor pentatonic shimmer
+    if ((play && intensity > 0.12) || (this.musicMode === 'menu' && st % 8 === 0)) {
+      var scale = [1, 1.189, 1.335, 1.498, 1.782, 2, 2.378, 2.67];
+      var idx = (Math.floor(step / 2)) % 8;
+      if (play && (st % 2 === 0 || intensity > 0.5)) {
+        this.lead(t, root * 4 * scale[idx], spb * 1.4, 0.05 + intensity * 0.06);
+      } else if (this.musicMode === 'menu') {
+        this.lead(t, root * 4 * scale[idx], spb * 4, 0.045);
+      }
+    }
   },
-  noiseMusic: function (dur, vol) {
+  kick: function (t, intensity) {
+    var o = this.ctx.createOscillator(); o.type = 'sine';
+    o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(38, t + 0.14);
+    var g = this.ctx.createGain(); g.gain.setValueAtTime(0.34 + intensity * 0.12, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+    o.connect(g); g.connect(this.music); o.start(t); o.stop(t + 0.18);
+  },
+  bass: function (t, f, dur, vol) {
+    var o = this.ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f;
+    var fl = this.ctx.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = 420; fl.Q.value = 6;
+    var g = this.ctx.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(fl); fl.connect(g); g.connect(this.music); o.start(t); o.stop(t + dur + 0.05);
+  },
+  pad: function (t, root, dur) {
+    var self = this;
+    [root * 2, root * 2.378, root * 3].forEach(function (f, i) {
+      var o = self.ctx.createOscillator(); o.type = 'triangle';
+      o.frequency.value = f * (i % 2 ? 1.002 : 0.998);
+      var g = self.ctx.createGain(); g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.05, t + 0.4); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      o.connect(g); g.connect(self.music); o.start(t); o.stop(t + dur + 0.1);
+    });
+  },
+  lead: function (t, f, dur, vol) {
+    var o = this.ctx.createOscillator(); o.type = 'square'; o.frequency.value = f;
+    var g = this.ctx.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g); g.connect(this.music); o.start(t); o.stop(t + dur + 0.05);
+  },
+  noiseMusic: function (dur, vol, freq, type) {
     var t = this.ctx.currentTime;
     var len = Math.max(1, Math.floor(this.ctx.sampleRate * dur));
     var buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
@@ -320,8 +425,11 @@ var AudioSys = {
     for (var i = 0; i < len; i++) { d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2); }
     var src = this.ctx.createBufferSource(); src.buffer = buf;
     var g = this.ctx.createGain(); g.gain.value = vol;
-    src.connect(g); g.connect(this.music); src.start(t);
-  }
+    if (freq) { var f = this.ctx.createBiquadFilter(); f.type = type || 'highpass'; f.frequency.value = freq; src.connect(f); f.connect(g); }
+    else { src.connect(g); }
+    g.connect(this.music); src.start(t);
+  },
+  critSfx: function () { this.tone(880, 0.14, 'square', 0.3); this.tone(1320, 0.1, 'square', 0.2); }
 };
 
 // ---------- canvas texture helpers ----------
@@ -406,6 +514,18 @@ function buildSky() {
   sky.name = 'sky';
   scene.add(sky);
   scene.userData.sky = sky;
+  // low sun on the horizon
+  var sunTex = makeCanvasTexture(128, 128, function (x, w, h) {
+    var g = x.createRadialGradient(w / 2, h / 2, 4, w / 2, h / 2, w / 2);
+    g.addColorStop(0, 'rgba(255,246,214,1)'); g.addColorStop(0.25, 'rgba(255,214,140,0.85)');
+    g.addColorStop(1, 'rgba(255,170,80,0)');
+    x.fillStyle = g; x.fillRect(0, 0, w, h);
+  });
+  var sun = new THREE.Sprite(new THREE.SpriteMaterial({ map: sunTex, transparent: true, depthWrite: false, fog: false }));
+  sun.scale.set(90, 90, 1);
+  sun.position.set(-140, 26, -430);
+  scene.add(sun);
+  scene.userData.sun = sun;
 }
 
 // ============================================================
@@ -936,6 +1056,54 @@ function updateFX(dt) {
 }
 function kind_scale(pi) { return pi === 0 ? 1 : (pi === 1 ? 1 : 0.8); }
 
+// flying debris chunks
+var debris = [];
+function initDebris() {
+  var g = new THREE.BoxGeometry(0.22, 0.22, 0.22);
+  for (var i = 0; i < 22; i++) {
+    var m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: 0x66513a }));
+    m.visible = false; scene.add(m);
+    debris.push({ m: m, life: 0, vx: 0, vy: 0, vz: 0, spin: 0 });
+  }
+}
+function spawnDebris(x, y, z, count, speed, color) {
+  var made = 0;
+  for (var i = 0; i < debris.length && made < count; i++) {
+    var d = debris[i];
+    if (d.life > 0) continue;
+    d.life = rand(0.7, 1.3);
+    d.m.material.color.setHex(color || 0x66513a);
+    d.m.position.set(x + rand(-0.4, 0.4), y + rand(-0.2, 0.4), z + rand(-0.4, 0.4));
+    d.m.scale.setScalar(rand(0.6, 1.5));
+    d.vx = rand(-1, 1) * speed; d.vy = rand(0.6, 1.6) * speed; d.vz = rand(-1, 1) * speed;
+    d.spin = rand(-9, 9);
+    d.m.visible = true; made++;
+  }
+}
+function updateDebris(dt) {
+  for (var i = 0; i < debris.length; i++) {
+    var d = debris[i];
+    if (d.life <= 0) continue;
+    d.life -= dt;
+    if (d.life <= 0) { d.m.visible = false; continue; }
+    d.vy -= 11 * dt;
+    d.m.position.x += d.vx * dt; d.m.position.y += d.vy * dt; d.m.position.z += d.vz * dt + world.speed * dt;
+    if (d.m.position.y < 0.1) { d.m.position.y = 0.1; d.vy = Math.abs(d.vy) * 0.35; d.vx *= 0.7; d.vz *= 0.7; }
+    d.m.rotation.x += d.spin * dt; d.m.rotation.y += d.spin * 0.7 * dt;
+  }
+}
+
+// kill combo
+var combo = { n: 0, t: 0, best: 0 };
+function bumpCombo() {
+  combo.n++; combo.t = 2.2;
+  if (combo.n > combo.best) combo.best = combo.n;
+  if (combo.n >= 5 && combo.n % 5 === 0) { UI.comboFlash(combo.n); AudioSys.tone(520 + Math.min(combo.n, 30) * 18, 0.12, 'square', 0.25); }
+}
+function updateCombo(dt) {
+  if (combo.t > 0) { combo.t -= dt; if (combo.t <= 0) combo.n = 0; }
+}
+
 function explodeAt(x, y, z, big) {
   burst('fire', x, y, z, big ? 12 : 6, big ? 5 : 3.2, big ? 2.6 : 1.4, big ? 0.6 : 0.4);
   burst('smoke', x, y, z, big ? 10 : 5, big ? 2.6 : 1.6, big ? 3.4 : 1.8, big ? 1.4 : 0.9);
@@ -1058,15 +1226,19 @@ function spawnEnemy(type, z, x) {
   e.mesh.position.set(e.x, 0, e.z);
   e.mesh.rotation.y = Math.PI + rand(-0.3, 0.3);
   if (!e.bar) {
-    var barTex = makeCanvasTexture(64, 10, function (x2, w, h) {
-      x2.fillStyle = '#1a1a1a'; x2.fillRect(0, 0, w, h);
+    var whiteTex = makeCanvasTexture(64, 10, function (x2, w, h) {
+      x2.fillStyle = '#ffffff'; x2.fillRect(0, 0, w, h);
     });
-    var sm = new THREE.SpriteMaterial({ map: barTex, transparent: true, depthWrite: false });
+    var sm = new THREE.SpriteMaterial({ map: whiteTex, transparent: true, depthWrite: false });
+    var back = new THREE.Sprite(new THREE.SpriteMaterial({ map: whiteTex, color: 0x141414, transparent: true, depthWrite: false }));
+    back.scale.set(1.66, 0.22, 1);
+    scene.add(back);
     e.bar = new THREE.Sprite(sm);
     e.bar.scale.set(1.6, 0.18, 1);
+    e.barBack = back;
     scene.add(e.bar);
   }
-  e.bar.visible = true;
+  e.bar.visible = true; if (e.barBack) e.barBack.visible = true;
   return e;
 }
 function difficultyHpMult() { return hpMult(); }
@@ -1089,8 +1261,8 @@ function updateEnemies(dt) {
   for (var pi in enemyPools) {
     var pool = enemyPools[pi];
     for (var j = 0; j < pool.length; j++) {
-      var e = pool[j];
-      if (!e.active) continue;
+      var e = pool[i];
+      if (!e.active || e.dying) continue;
       if (boss && e === boss && state.bossActive) continue;
       var t = ENEMY_TYPES[e.type];
       // close on player
@@ -1113,11 +1285,11 @@ function updateEnemies(dt) {
       // health bar
       var frac = clamp(e.hp / e.maxHp, 0, 1);
       e.bar.position.set(e.x, 2.1 * t.scale + 0.6, e.z);
+      if (e.barBack) { e.barBack.position.set(e.x, 2.1 * t.scale + 0.6, e.z + 0.01); e.barBack.visible = frac < 0.999; }
       e.bar.visible = frac < 0.999;
       if (e.bar.visible) {
-        var w = clamp(frac, 0.02, 1);
-        e.bar.scale.set(1.6 * w / Math.max(0.02, 1) * 1, 0.18, 1);
-        e.bar.material.color = frac > 0.5 ? 0x67e06a : (frac > 0.25 ? 0xe0b93e : 0xe05548);
+        e.bar.scale.set(Math.max(0.03, 1.6 * frac), 0.18, 1);
+        e.bar.material.color.setHex(frac > 0.5 ? 0x67e06a : (frac > 0.25 ? 0xe0b93e : 0xe05548));
       }
       // behind camera → despawn
       if (e.z > 6) { killEnemy(e, false); continue; }
@@ -1125,24 +1297,51 @@ function updateEnemies(dt) {
   }
 }
 function damageEnemy(e, dmg, isCrit) {
+  if (e.dying) return;
   e.hp -= dmg;
   e.hitT = 0.18;
   var t = ENEMY_TYPES[e.type];
   spawnFloater(String(Math.round(dmg)), isCrit ? '#ffd23e' : '#ffffff', e.x, 2.0 * t.scale + 0.9, e.z, isCrit ? 2.1 : 1.4);
-  if (isCrit) { burst('sparks', e.x, 1.2 * t.scale, e.z, 4, 4, 0.3, 0.4); }
+  if (isCrit) { burst('sparks', e.x, 1.2 * t.scale, e.z, 6, 5, 0.35, 0.4); ringBurst(e.x, e.z, 2.5); }
+  burst('sparks', e.x, 1.2 * t.scale, e.z, 2, 3, 0.25, 0.3);
+  if (!e.dying) { e.z -= 0.35; } // stagger knockback
   if (e.hp <= 0) { killEnemy(e, true); }
   else { AudioSys.hit(); }
 }
 function killEnemy(e, withLoot) {
-  e.active = false; e.mesh.visible = false; e.bar.visible = false;
+  if (e.dying) return;
+  var t = ENEMY_TYPES[e.type];
   if (withLoot) {
-    var t = ENEMY_TYPES[e.type];
     explodeAt(e.x, 1.0 * t.scale, e.z, e.type === 'brute');
+    spawnDebris(e.x, 1.0 * t.scale, e.z, e.type === 'brute' ? 9 : 5, e.type === 'brute' ? 7 : 5, t.color);
+    e.dying = 0.7; e.dieSpin = rand(-9, 9); e.dieSink = 0;
     state.kills++;
+    SAVE.totals.kills++;
+    bumpCombo();
+    AudioSys.boom(false);
     var sal = Math.round(t.salvage * (1 + SAVE.up.rig * 0.15) * (1 + (state.up.salvage || 0)));
     state.salvageRun += sal;
     spawnPickup('salvage', e.x + rand(-1, 1), e.z + rand(-1, 1), sal);
     if (Math.random() < 0.12) { spawnPickup('repair', e.x + rand(-2, 2), e.z + rand(-2, 2), 25); }
+    checkAch();
+    return;
+  }
+  e.active = false; e.mesh.visible = false; e.bar.visible = false; if (e.barBack) e.barBack.visible = false;
+}
+function updateDying(dt) {
+  for (var pi in enemyPools) {
+    var pool = enemyPools[pi];
+    for (var i = 0; i < pool.length; i++) {
+      var e = pool[i];
+      if (!e.dying) continue;
+      e.dying -= dt;
+      e.z += world.speed * dt * 0.6;
+      e.dieSink += dt * 1.6;
+      e.mesh.position.set(e.x, Math.max(0.05, 0.9 * ENEMY_TYPES[e.type].scale - e.dieSink), e.z);
+      e.mesh.rotation.x += e.dieSpin * dt;
+      e.mesh.scale.multiplyScalar(1 - dt * 1.2);
+      if (e.dying <= 0) { e.dying = 0; e.active = false; e.mesh.visible = false; if (e.bar) e.bar.visible = false; if (e.barBack) e.barBack.visible = false; resetEnemyVisual(e); }
+    }
   }
 }
 
@@ -1178,6 +1377,7 @@ function updateBoss(dt) {
     if (state.bossActive && (!boss || !boss.active)) { bossDefeated(); }
     return;
   }
+  if (boss.dying) { UI.hideBoss(); return; }
   var dx = car.x - boss.x;
   var closing = (world.speed + boss.speed) * dt;
   boss.z += closing;
@@ -1235,7 +1435,11 @@ function bossDefeated() {
   UI.hideBoss();
   UI.warn('THREAT ELIMINATED');
   AudioSys.levelup();
+  SAVE.totals.boss++;
+  unlockAch('boss1');
+  checkAch();
   boss = null;
+  if (state.bossCount >= 3 && !state.victoryShown) { victory(); }
 }
 
 // ============================================================
@@ -1294,7 +1498,7 @@ function findTarget() {
     var pool = enemyPools[pi];
     for (var i = 0; i < pool.length; i++) {
       var e = pool[i];
-      if (!e.active) continue;
+      if (!e.active || e.dying) continue;
       if (e.z > -2 || e.z < -gun.range) continue;
       if (Math.abs(e.x - car.x) > 16) continue;
       var d = Math.abs(e.z) + Math.abs(e.x - car.x) * 0.6;
@@ -1314,9 +1518,10 @@ function updateGun(dt) {
   car.turretYaw = lerp(car.turretYaw, turretYawTarget, 1 - Math.exp(-dt * 12));
   car.turret.rotation.y = car.turretYaw;
   gun.cd -= dt;
-  if (target && gun.cd <= 0 && state.mode === 'play') {
+  if (gun.cd <= 0 && state.mode === 'play') {
     gun.cd = gun.fireRate / (1 + (state.up.firerate || 0));
-    fireAt(target);
+    if (target) { fireAt(target); }
+    else { fireAhead(); }
   }
   // tracers
   for (var i = 0; i < tracers.length; i++) {
@@ -1355,6 +1560,27 @@ function fireAt(target) {
   var dmg = (gun.dmg + SAVE.up.ammo * 4) * (1 + (state.up.dmg || 0)) * (isCrit ? 3 : 1);
   damageEnemy(target, dmg, isCrit);
   burst('sparks', hitX, hitY, hitZ, 2, 3, 0.25, 0.3);
+  if (isCrit) { AudioSys.critSfx(); state.critsTaken++; }
+}
+function fireAhead() {
+  AudioSys.shot();
+  var muzPos = new THREE.Vector3();
+  car.gunMuzzle.getWorldPosition(muzPos);
+  muzzleSprite.material.opacity = 0.7;
+  var to = new THREE.Vector3(muzPos.x + car.turretYaw * -8, 1.6, muzPos.z - 60);
+  for (var i = 0; i < tracers.length; i++) {
+    var tr = tracers[i];
+    if (tr.life <= 0) {
+      tr.life = 0.05; tr.m.visible = true;
+      var mid = muzPos.clone().add(to).multiplyScalar(0.5);
+      tr.m.position.copy(mid); tr.m.lookAt(to); tr.m.scale.set(1, 1, muzPos.distanceTo(to));
+      break;
+    }
+  }
+  // tracer cracks into the dirt ahead
+  var ix = to.x, iz = muzPos.z - rand(30, 55);
+  burst('sparks', ix, 0.3, iz, 2, 3, 0.3, 0.35);
+  burst('smoke', ix, 0.4, iz, 1, 1, 0.8, 0.5);
 }
 
 // ============================================================
@@ -1434,16 +1660,16 @@ function collect(p) {
 // UPGRADE GATES
 // ============================================================
 var gates = [];
-var GATE_STEP = 330;
+var GATE_STEP = 260;
 var UP_POOL = [
-  { id: 'dmg', label: 'DAMAGE +25%', color: '#ff7a45', apply: function () { state.up.dmg = (state.up.dmg || 0) + 0.25; } },
-  { id: 'firerate', label: 'FIRE RATE +20%', color: '#ffd23e', apply: function () { state.up.firerate = (state.up.firerate || 0) + 0.2; } },
-  { id: 'armor', label: 'ARMOUR +12%', color: '#8ab4ff', apply: function () { state.up.armor = (state.up.armor || 0) + 0.12; } },
-  { id: 'repair', label: 'REPAIR 30% HP', color: '#7fe07f', apply: function () { state.hp = Math.min(state.maxHp, state.hp + state.maxHp * 0.3); } },
-  { id: 'crit', label: 'CRIT +10%', color: '#ff4d6d', apply: function () { state.up.crit = (state.up.crit || 0) + 0.1; } },
-  { id: 'speed', label: 'ENGINE +8%', color: '#c07aff', apply: function () { state.up.speed = (state.up.speed || 0) + 0.08; } },
-  { id: 'salvage', label: 'SALVAGE +25%', color: '#ffe08a', apply: function () { state.up.salvage = (state.up.salvage || 0) + 0.25; } },
-  { id: 'magnet', label: 'MAGNET +40%', color: '#5ee0d0', apply: function () { state.up.magnet = (state.up.magnet || 0) + 0.4; } }
+  { colorHex: 0xff7a45, id: 'dmg', label: 'DAMAGE +25%', color: '#ff7a45', apply: function () { state.up.dmg = (state.up.dmg || 0) + 0.25; } },
+  { colorHex: 0xffd23e, id: 'firerate', label: 'FIRE RATE +20%', color: '#ffd23e', apply: function () { state.up.firerate = (state.up.firerate || 0) + 0.2; } },
+  { colorHex: 0x8ab4ff, id: 'armor', label: 'ARMOUR +12%', color: '#8ab4ff', apply: function () { state.up.armor = (state.up.armor || 0) + 0.12; } },
+  { colorHex: 0x7fe07f, id: 'repair', label: 'REPAIR 30% HP', color: '#7fe07f', apply: function () { state.hp = Math.min(state.maxHp, state.hp + state.maxHp * 0.3); } },
+  { colorHex: 0xff4d6d, id: 'crit', label: 'CRIT +10%', color: '#ff4d6d', apply: function () { state.up.crit = (state.up.crit || 0) + 0.1; } },
+  { colorHex: 0xc07aff, id: 'speed', label: 'ENGINE +8%', color: '#c07aff', apply: function () { state.up.speed = (state.up.speed || 0) + 0.08; } },
+  { colorHex: 0xffe08a, id: 'salvage', label: 'SALVAGE +25%', color: '#ffe08a', apply: function () { state.up.salvage = (state.up.salvage || 0) + 0.25; } },
+  { colorHex: 0x5ee0d0, id: 'magnet', label: 'MAGNET +40%', color: '#5ee0d0', apply: function () { state.up.magnet = (state.up.magnet || 0) + 0.4; } }
 ];
 function spawnGate() {
   var a = pick(UP_POOL), b = pick(UP_POOL);
@@ -1475,8 +1701,14 @@ function spawnGate() {
   la.position.set(-ROAD_W / 4 - 0.2, 4.3, gate.z + 0.4);
   var lb = new THREE.Mesh(new THREE.PlaneGeometry(6.2, 1.55), new THREE.MeshBasicMaterial({ map: lbTex, side: THREE.DoubleSide }));
   lb.position.set(ROAD_W / 4 + 0.2, 4.3, gate.z + 0.4);
+  var pillarGeo = new THREE.BoxGeometry(0.3, 5.5, 0.3);
+  var pl = new THREE.Mesh(pillarGeo, new THREE.MeshBasicMaterial({ color: a.colorHex || 0xffd23e, transparent: true, opacity: 0.85 }));
+  pl.position.set(-ROAD_W / 4 - 0.2, 2.9, gate.z - 0.4);
+  var pr = new THREE.Mesh(pillarGeo, new THREE.MeshBasicMaterial({ color: b.colorHex || 0xffd23e, transparent: true, opacity: 0.85 }));
+  pr.position.set(ROAD_W / 4 + 0.2, 2.9, gate.z - 0.4);
   var glow = new THREE.Group();
-  glow.add(la); glow.add(lb);
+  glow.add(la); glow.add(lb); glow.add(pl); glow.add(pr);
+  gate.pl = pl; gate.pr = pr;
   var grp = new THREE.Group();
   grp.add(top); grp.add(legL); grp.add(legR); grp.add(mid); grp.add(glow);
   scene.add(grp);
@@ -1491,12 +1723,18 @@ function updateGates(dt) {
     var g = gates[i];
     g.z += world.speed * dt;
     g.grp.position.z = g.z;
+    var pulse = 0.6 + Math.abs(Math.sin(performance.now() * 0.004)) * 0.4;
+    if (g.pl) { g.pl.material.opacity = pulse; g.pr.material.opacity = pulse; }
+    if (!g.passed && !g.warned && g.z > -60) { g.warned = true; UI.warn('GATE AHEAD - PICK A LANE'); }
     if (!g.passed && g.z > 1.5) {
       g.passed = true;
       var up = car.x < 0 ? g.a : g.b;
       up.apply();
       UI.upgradeFlash(up.label, up.color);
       AudioSys.gate();
+      state.gatesTaken++;
+      SAVE.totals.gates++;
+      checkAch();
     }
     if (g.z > 14) { scene.remove(g.grp); gates.splice(i, 1); i--; }
   }
@@ -1513,7 +1751,8 @@ var state = {
   up: {},
   spawnTimer: 2.5, nextGate: 260, nextBossAt: BOSS_STEP,
   bossActive: false, bossCount: 0, bossIdx: 0, bossPhase: 1,
-  boostT: 0, hitFlashT: 0, runStart: 0
+  boostT: 0, hitFlashT: 0, runStart: 0,
+  gatesTaken: 0, critsTaken: 0, victoryShown: false
 };
 
 function resetRunState() {
@@ -1525,18 +1764,21 @@ function resetRunState() {
   state.nextBossAt = BOSS_STEP;
   state.bossActive = false; state.bossCount = 0; state.bossIdx = 0; state.bossPhase = 1;
   state.boostT = 0; state.hitFlashT = 0;
+  state.gatesTaken = 0; state.critsTaken = 0; state.victoryShown = false;
+  combo.n = 0; combo.t = 0; combo.best = 0;
   world.dist = 0; world.speed = 0;
   car.x = 0; car.vx = 0; car.yaw = 0;
   if (car.group) car.group.visible = true;
   gun.cd = 0;
   // clear field
-  for (var pi in enemyPools) { var pool = enemyPools[pi]; for (var i = 0; i < pool.length; i++) { pool[i].active = false; pool[i].mesh.visible = false; if (pool[i].bar) pool[i].bar.visible = false; } }
+  for (var pi in enemyPools) { var pool = enemyPools[pi]; for (var i = 0; i < pool.length; i++) { pool[i].active = false; pool[i].mesh.visible = false; pool[i].dying = 0; if (pool[i].bar) pool[i].bar.visible = false; if (pool[i].barBack) pool[i].barBack.visible = false; resetEnemyVisual(pool[i]); } }
   for (var ti in pickupPools) { var pl = pickupPools[ti]; for (var j = 0; j < pl.length; j++) { pl[j].active = false; pl[j].s.visible = false; } }
   for (var k = 0; k < projectiles.length; k++) { projectiles[k].active = false; projectiles[k].s.visible = false; }
   for (var g = 0; g < gates.length; g++) { scene.remove(gates[g].grp); }
   gates = [];
   if (boss) { boss = null; }
   UI.hideBoss();
+  document.getElementById('redvig').style.opacity = '0';
 }
 
 function startRun() {
@@ -1546,6 +1788,7 @@ function startRun() {
   state.runStart = performance.now();
   AudioSys.engineStart();
   AudioSys.musicPlaying = true;
+  AudioSys.setMode('play');
   UI.showOnly('hud');
   UI.warn('SURVIVE THE DUSTLINE');
 }
@@ -1558,7 +1801,12 @@ function damagePlayer(dmg, sx, sz) {
   UI.damageFlash();
   addShake(0.55);
   AudioSys.playerHurt();
-  burst('sparks', car.x, 1.2, 1.5, 4, 4, 0.3, 0.4);
+  burst('sparks', car.x, 1.2, 1.5, 5, 4, 0.3, 0.4);
+  spawnDebris(car.x, 1.2, 1.5, 3, 4, 0x9c3f2e);
+  if (SAVE.set.haptics && navigator.vibrate) { try { navigator.vibrate(60); } catch (e) {} }
+  var rv = document.getElementById('redvig');
+  rv.style.opacity = '0.9';
+  setTimeout(function () { if (state.hp > state.maxHp * 0.3) rv.style.opacity = '0'; }, 180);
   if (state.hp <= 0) { state.hp = 0; gameOver(); }
 }
 
@@ -1579,6 +1827,8 @@ function gameOver() {
   SAVE.kills += state.kills;
   var newBest = state.dist > SAVE.best;
   if (newBest) { SAVE.best = Math.floor(state.dist); }
+  SAVE.totals.runs++;
+  if (SAVE.totals.runs >= 10) { setTimeout(function () { unlockAch('runs10'); }, 300); }
   persist();
   UI.showGameOver({
     dist: Math.floor(state.dist), kills: state.kills, salvage: earned,
@@ -1661,7 +1911,15 @@ var UI = {
     document.getElementById('btnSettingsBack').addEventListener('click', function () { AudioSys.ui(); self.applySettings(); self.open('menu'); });
     document.getElementById('btnResume').addEventListener('click', function () { AudioSys.ui(); resumeGame(); });
     document.getElementById('btnRestart').addEventListener('click', function () { AudioSys.ui(); startRun(); });
-    document.getElementById('btnQuit').addEventListener('click', function () { AudioSys.ui(); quitToMenu(); });
+    document.getElementById('btnQuit').addEventListener('click', function () { AudioSys.ui(); self.open('confirmQuit'); });
+    document.getElementById('btnQuitYes').addEventListener('click', function () { AudioSys.ui(); quitToMenu(); });
+    document.getElementById('btnQuitNo').addEventListener('click', function () { AudioSys.ui(); self.open('pause'); });
+    document.getElementById('btnAch').addEventListener('click', function () { AudioSys.init(); AudioSys.ui(); renderAch(); self.open('ach'); });
+    document.getElementById('btnAchBack').addEventListener('click', function () { AudioSys.ui(); self.open('menu'); });
+    document.getElementById('btnCredits').addEventListener('click', function () { AudioSys.ui(); self.open('credits'); });
+    document.getElementById('btnCreditsBack').addEventListener('click', function () { AudioSys.ui(); self.open('menu'); });
+    document.getElementById('btnVictoryGo').addEventListener('click', function () { AudioSys.ui(); resumeFromVictory(); });
+    document.getElementById('btnVictoryEnd').addEventListener('click', function () { AudioSys.ui(); endVictoryRun(); });
     document.getElementById('btnRetry').addEventListener('click', function () { AudioSys.ui(); startRun(); });
     document.getElementById('btnOverGarage').addEventListener('click', function () { AudioSys.ui(); car.group.visible = true; self.open('garage'); renderGarage(); });
     document.getElementById('btnOverMenu').addEventListener('click', function () { AudioSys.ui(); car.group.visible = true; self.open('menu'); });
@@ -1670,6 +1928,10 @@ var UI = {
     var qsel = document.getElementById('rQual');
     qsel.value = SAVE.set.qual;
     qsel.addEventListener('change', function () { SAVE.set.qual = qsel.value; persist(); applyQuality(); });
+    this.bindRange('rZone', 'vZone');
+    var hz = document.getElementById('rHaptics');
+    hz.checked = !!SAVE.set.haptics;
+    hz.addEventListener('change', function () { SAVE.set.haptics = hz.checked; persist(); });
     var shk = document.getElementById('rShake');
     shk.checked = !!SAVE.set.shake;
     shk.addEventListener('change', function () { SAVE.set.shake = shk.checked; persist(); });
@@ -1677,8 +1939,8 @@ var UI = {
   bindRange: function (rid, vid) {
     var r = document.getElementById(rid);
     var v = document.getElementById(vid);
-    var map = { rMaster: 'master', rMusic: 'music', rSfx: 'sfx', rSens: 'sens' };
-    r.value = Math.round(SAVE.set[map[rid]] * 100);
+    var map = { rMaster: 'master', rMusic: 'music', rSfx: 'sfx', rSens: 'sens', rZone: 'zone' };
+    r.value = Math.round(map[rid] === 'zone' ? SAVE.set.zone * 100 : SAVE.set[map[rid]] * 100);
     v.textContent = Math.round(SAVE.set[map[rid]] * 100) + '%';
     var self = this;
     r.addEventListener('input', function () {
@@ -1690,7 +1952,7 @@ var UI = {
   applySettings: function () { persist(); AudioSys.applyVolumes(); },
   open: function (id) { this.showOnly(id); },
   showOnly: function (id) {
-    var screens = ['menu', 'garage', 'settings', 'pause', 'over'];
+    var screens = ['menu', 'garage', 'settings', 'pause', 'over', 'ach', 'credits', 'confirmQuit', 'victory'];
     for (var i = 0; i < screens.length; i++) {
       this.els[screens[i]].style.display = (screens[i] === id) ? 'flex' : 'none';
     }
@@ -1735,18 +1997,93 @@ var UI = {
     var mins = Math.floor((performance.now() - state.runStart) / 60000);
     var secs = Math.floor((performance.now() - state.runStart) / 1000) % 60;
     document.getElementById('overStats').innerHTML =
-      '<div class="orow"><span>DISTANCE</span><b>' + fmtDist(s.dist) + '</b></div>' +
+      '<div class="orow"><span>DISTANCE</span><b>' + fmtDist(s.dist) + (s.newBest ? '  ★ NEW BEST' : '') + '</b></div>' +
       '<div class="orow"><span>KILLS</span><b>' + s.kills + '</b></div>' +
+      '<div class="orow"><span>CRIT HITS</span><b>' + state.critsTaken + '</b></div>' +
+      '<div class="orow"><span>BEST COMBO</span><b>x' + combo.best + '</b></div>' +
+      '<div class="orow"><span>GATES TAKEN</span><b>' + state.gatesTaken + '</b></div>' +
       '<div class="orow"><span>SALVAGE EARNED</span><b>' + s.salvage + '</b></div>' +
       '<div class="orow"><span>RUN TIME</span><b>' + mins + ':' + (secs < 10 ? '0' : '') + secs + '</b></div>' +
-      '<div class="orow"><span>BEST</span><b>' + fmtDist(s.best) + (s.newBest ? '  ★ NEW' : '') + '</b></div>';
+      '<div class="orow"><span>BEST</span><b>' + fmtDist(s.best) + '</b></div>';
     this.showOnly('over');
+  },
+  comboFlash: function (n) {
+    var el = document.getElementById('combo');
+    if (!el) return;
+    el.textContent = 'COMBO x' + n;
+    el.style.opacity = '1';
+    setTimeout(function () { el.style.opacity = '0'; }, 900);
   },
   updateMenuStats: function () {
     this.els.menuBest.textContent = 'BEST ' + fmtDist(SAVE.best);
     this.els.menuSalvage.textContent = SAVE.salvage + ' SCRAP';
   }
 };
+
+// ---------- achievements ----------
+var ACHS = [
+  { id: 'first', name: 'FIRST BLOOD', desc: 'destroy your first raider' },
+  { id: 'k50', name: 'ROAD WARRIOR', desc: '50 total kills' },
+  { id: 'k250', name: 'EXTERMINATOR', desc: '250 total kills' },
+  { id: 'd2', name: 'WARMED UP', desc: 'drive 2 km in one run' },
+  { id: 'd5', name: 'DUSTLINE LEGEND', desc: 'drive 5 km in one run' },
+  { id: 'boss1', name: 'TYRANT SLAYER', desc: 'defeat a boss' },
+  { id: 'boss3', name: 'ESCAPED', desc: 'defeat 3 bosses and escape the dustline' },
+  { id: 'combo10', name: 'UNSTOPPABLE', desc: '10 kills without losing the combo' },
+  { id: 'gates10', name: 'GATE CRASHER', desc: 'drive through 10 upgrade gates' },
+  { id: 'runs10', name: 'REGULAR', desc: 'finish 10 runs' }
+];
+function unlockAch(id) {
+  if (SAVE.ach[id]) return;
+  SAVE.ach[id] = Math.floor(Date.now() / 1000);
+  persist();
+  var a = null;
+  for (var i = 0; i < ACHS.length; i++) { if (ACHS[i].id === id) a = ACHS[i]; }
+  if (a) { UI.warn('ACHIEVEMENT - ' + a.name); AudioSys.levelup(); }
+}
+function checkAch() {
+  if (state.kills >= 1) unlockAch('first');
+  if (SAVE.totals.kills >= 50) unlockAch('k50');
+  if (SAVE.totals.kills >= 250) unlockAch('k250');
+  if (state.dist >= 2000) unlockAch('d2');
+  if (state.dist >= 5000) unlockAch('d5');
+  if (combo.best >= 10) unlockAch('combo10');
+  if (SAVE.totals.gates >= 10) unlockAch('gates10');
+}
+function renderAch() {
+  var el = document.getElementById('achList');
+  var html = '';
+  for (var i = 0; i < ACHS.length; i++) {
+    var a = ACHS[i];
+    var got = !!SAVE.ach[a.id];
+    html += '<div class="ach' + (got ? '' : ' lock') + '"><div class="achname">' + (got ? '★ ' : '') + a.name + '</div><div class="achdesc">' + a.desc + '</div></div>';
+  }
+  el.innerHTML = html;
+}
+
+// ---------- victory ----------
+function victory() {
+  state.victoryShown = true;
+  state.mode = 'victory';
+  AudioSys.engineStop();
+  AudioSys.musicPlaying = false;
+  AudioSys.levelup();
+  unlockAch('boss3');
+  document.getElementById('victoryStats').innerHTML =
+    '<div class="orow"><span>DISTANCE</span><b>' + fmtDist(state.dist) + '</b></div>' +
+    '<div class="orow"><span>KILLS</span><b>' + state.kills + '</b></div>' +
+    '<div class="orow"><span>BOSS BATTLES WON</span><b>' + state.bossCount + '</b></div>' +
+    '<div class="orow"><span>SALVAGE THIS RUN</span><b>' + state.salvageRun + '</b></div>';
+  UI.showOnly('victory');
+}
+function resumeFromVictory() {
+  state.mode = 'play';
+  AudioSys.engineStart();
+  AudioSys.musicPlaying = true;
+  AudioSys.setMode('play');
+  UI.showOnly('hud');
+}
+function endVictoryRun() { gameOver(); }
 
 function pauseGame() {
   if (state.mode !== 'play') return;
@@ -1764,6 +2101,7 @@ function resumeGame() {
 }
 function quitToMenu() {
   state.mode = 'menu';
+  AudioSys.setMode('menu');
   AudioSys.engineStop();
   AudioSys.musicPlaying = false;
   car.group.visible = true;
@@ -1789,10 +2127,16 @@ function initInput() {
   var cv = document.getElementById('game');
   cv.addEventListener('pointerdown', function (e) {
     Input.touchActive = true; Input.touchX0 = e.clientX;
+    AudioSys.init(); AudioSys.resume();
+    if (state.mode !== 'play') { AudioSys.setMode('menu'); AudioSys.musicPlaying = true; }
   });
+  window.addEventListener('pointerdown', function menuMusicKick() {
+    AudioSys.init(); AudioSys.resume();
+    if (state.mode !== 'play') { AudioSys.setMode('menu'); AudioSys.musicPlaying = true; }
+  }, { once: true });
   cv.addEventListener('pointermove', function (e) {
     if (!Input.touchActive) return;
-    Input.steerTarget = clamp((e.clientX - Input.touchX0) / (RES.w * 0.16), -1, 1) * SAVE.set.sens;
+    Input.steerTarget = clamp((e.clientX - Input.touchX0) / (RES.w * Math.max(0.08, SAVE.set.zone)), -1, 1) * SAVE.set.sens;
   });
   window.addEventListener('pointerup', function () { Input.touchActive = false; Input.steerTarget = 0; });
   window.addEventListener('blur', function () { Input.keys = {}; if (state.mode === 'play') pauseGame(); });
@@ -1837,9 +2181,18 @@ function loop(now) {
     updateGates(dt);
     updateFX(dt);
     updateFloaters(dt);
+    updateDebris(dt);
+    updateDying(dt);
+    updateCombo(dt);
     trySpawnBoss();
     var intensity = clamp(state.dist / 4000, 0, 1);
     AudioSys.musicTick(dt, intensity);
+    document.getElementById('streaks').style.opacity = clamp((world.speed - 26) / 16, 0, 0.5);
+    var lowhp = state.hp < state.maxHp * 0.3;
+    if (lowhp) {
+      document.getElementById('redvig').style.opacity = 0.35 + Math.sin(performance.now() * 0.005) * 0.2;
+      if (Math.random() < dt * 6) { spawnDust(car.x + rand(-0.6, 0.6), 1.5, 0.2, rand(0.6, 1.1), FX.smokeTex); }
+    }
     hudTick -= dt;
     if (hudTick <= 0) { hudTick = 0.1; UI.updateHUD(); }
     if (UI.warnT > 0) { UI.warnT -= dt; if (UI.warnT <= 0) { UI.els.warn.style.opacity = '0'; } }
@@ -1852,6 +2205,11 @@ function loop(now) {
       updateCamera(dt);
       updateFX(dt);
       updateFloaters(dt);
+      updateDebris(dt);
+      updateDying(dt);
+      AudioSys.setMode('menu');
+      AudioSys.musicTick(dt, 0);
+      document.getElementById('streaks').style.opacity = '0';
     }
   }
   renderer.render(scene, camera);
@@ -1876,22 +2234,40 @@ function showBootError(msg) {
     el.textContent = msg;
   } catch (e) {}
 }
+var loadSteps = [
+  ['FIRING UP THE ENGINE', function () { initThree(); }],
+  ['SCULPTING THE DESERT', function () { buildWorld(); }],
+  ['BUILDING THE TRUCK', function () { buildVehicle(); }],
+  ['LOADING ARMAMENTS', function () { initFX(); initGun(); initDebris(); }],
+  ['READY', function () {}]
+];
+var loadStep = 0;
+function runLoadStep() {
+  try {
+    var step = loadSteps[loadStep];
+    document.getElementById('loadTxt').textContent = step[0];
+    document.getElementById('loadFill').style.width = Math.round((loadStep + 1) / loadSteps.length * 100) + '%';
+    step[1]();
+    loadStep++;
+    if (loadStep < loadSteps.length) { setTimeout(runLoadStep, 60); }
+    else {
+      var lw = document.getElementById('loadWrap');
+      lw.style.opacity = '0';
+      setTimeout(function () { lw.style.display = 'none'; }, 500);
+      requestAnimationFrame(loop);
+    }
+  } catch (e) {
+    document.getElementById('loadWrap').style.display = 'none';
+    showBootError('3D engine failed to start (' + (e && e.message ? e.message : e) + '). Try Chrome or Safari.');
+  }
+}
 function boot() {
   UI.init();
   initInput();
   UI.updateMenuStats();
   UI.showOnly('menu');
   state.mode = 'menu';
-  try {
-    initThree();
-    buildWorld();
-    buildVehicle();
-    initFX();
-    initGun();
-    requestAnimationFrame(loop);
-  } catch (e) {
-    showBootError('3D engine failed to start (' + (e && e.message ? e.message : e) + '). Try Chrome or Safari.');
-  }
+  setTimeout(runLoadStep, 150);
 }
 if (document.readyState === 'loading') {
   document.addEventListener('DOMContentLoaded', boot);

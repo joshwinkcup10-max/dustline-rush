@@ -97,6 +97,14 @@
   .mbtn { transition:transform 0.12s; }
   .hint { position:absolute; bottom:calc(14px + env(safe-area-inset-bottom)); left:50%; transform:translateX(-50%);
     color:rgba(232,221,204,0.55); font-size:11px; letter-spacing:0.2em; text-shadow:0 1px 3px #000; }
+  #zonelabel { position:absolute; top:calc(36px + env(safe-area-inset-top)); left:50%; transform:translateX(-50%);
+    color:rgba(255,217,138,0.75); font-size:11px; font-weight:700; letter-spacing:0.35em; text-shadow:0 1px 4px #000; }
+  #tut { position:absolute; bottom:calc(52px + env(safe-area-inset-bottom)); left:50%; transform:translateX(-50%);
+    color:#ffd98a; font-weight:700; font-size:13px; letter-spacing:0.1em; text-align:center;
+    background:rgba(10,7,4,0.72); border:1px solid rgba(255,180,90,0.35); border-radius:8px;
+    padding:10px 16px; max-width:86vw; opacity:0; transition:opacity 0.4s; text-shadow:0 1px 3px #000; }
+  .xpbar { height:8px; margin:2px 0 14px; background:rgba(0,0,0,0.55); border:1px solid rgba(255,180,90,0.3); border-radius:4px; overflow:hidden; }
+  #xpFill { height:100%; width:0%; background:linear-gradient(90deg,#ffd98a,#ff9438); transition:width 0.3s; }
 </style>
 </head>
 <body>
@@ -116,13 +124,15 @@
   <div id="warn"></div>
   <div id="upflash"></div>
   <div id="combo"></div>
+  <div id="zonelabel">OPEN FLATS</div>
+  <div id="tut"></div>
   <div class="hint">DRAG TO STEER &nbsp;·&nbsp; GUNS AUTO-FIRE</div>
 </div>
 <div class="screen" id="ach"><div class="panel"><div class="screenhead">ACHIEVEMENTS</div><div id="achList"></div><button class="mbtn" id="btnAchBack">BACK</button></div></div>
 
 <div class="screen" id="credits"><div class="panel" style="text-align:center">
   <div class="screenhead">CREDITS</div>
-  <div class="howto">DUSTLINE RUSH<br><br>built from scratch in a single html file<br>3d engine: three.js (bundled)<br>art, music and sound: all procedural, no assets<br>design and code: Fo for Josh Winkcup<br>testing: Josh<br><br>thanks for playing</div>
+  <div class="howto">DUSTLINE RUSH<br><br>build 7 · deep pass: zones, bosses, levels, sky, tutorial<br>built from scratch in a single html file<br>3d engine: three.js (bundled)<br>art, music and sound: all procedural, no assets<br>design and code: Fo for Josh Winkcup<br>testing: Josh<br><br>thanks for playing</div>
   <button class="mbtn" id="btnCreditsBack">BACK</button>
 </div></div>
 
@@ -152,6 +162,8 @@
   <div class="panel" style="text-align:center">
     <div class="statline"><span>BEST RUN</span><b id="menuBest">0.00 km</b></div>
     <div class="statline"><span>SCRAP BANKED</span><b id="menuSalvage">0</b></div>
+    <div class="statline"><span>DRIVER LEVEL</span><b id="menuLevel">LVL 1</b></div>
+    <div class="xpbar"><div id="xpFill"></div></div>
     <button class="mbtn" id="btnPlay">DRIVE</button>
     <button class="mbtn ghost" id="btnGarage">GARAGE</button>
     <button class="mbtn ghost" id="btnAch">ACHIEVEMENTS</button>
@@ -243,7 +255,7 @@ function fmtDist(m) { return (m / 1000).toFixed(2) + ' km'; }
 // ---------- persistent save ----------
 var SAVE_KEY = 'dustline_save_v1';
 var DEFAULT_SAVE = {
-  salvage: 0, best: 0, runs: 0, kills: 0,
+  salvage: 0, best: 0, runs: 0, kills: 0, xp: 0, level: 0, tut: false,
   up: { engine: 0, plating: 0, ammo: 0, magnet: 0, rig: 0 },
   set: { master: 0.8, music: 0.5, sfx: 0.9, qual: 'auto', sens: 1.0, shake: true, zone: 0.16, haptics: true },
   ach: {}, totals: { kills: 0, crits: 0, gates: 0, runs: 0, boss: 0 }
@@ -264,6 +276,14 @@ function loadSave() {
 }
 var SAVE = loadSave();
 function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(SAVE)); } catch (e) {} }
+function xpNeed(l) { return Math.round(120 * Math.pow(1.35, l)); }
+function grantXp(amount) {
+  var gained = 0;
+  SAVE.xp += amount;
+  while (SAVE.xp >= xpNeed(SAVE.level)) { SAVE.xp -= xpNeed(SAVE.level); SAVE.level++; gained++; }
+  persist();
+  return gained;
+}
 
 // ---------- audio (all synthesized) ----------
 var AudioSys = {
@@ -337,7 +357,7 @@ var AudioSys = {
     var g = this.ctx.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
     o.connect(g); g.connect(this.sfx); o.start(t); o.stop(t + dur + 0.02);
   },
-  shot: function () { this.noise(0.09, 1400, 'bandpass', 0.5, 3); this.tone(180, 0.06, 'square', 0.12, 60); },
+  shot: function () { this.noise(0.09, 1400, 'bandpass', 0.5, 3); this.tone(180, 0.06, 'square', 0.12, 60); this.tone(95, 0.1, 'triangle', 0.28, 42); },
   boom: function (big) { this.noise(big ? 1.1 : 0.55, big ? 120 : 240, 'lowpass', big ? 0.9 : 0.6, 1.6); if (big) { this.tone(60, 0.9, 'sine', 0.5, 28); } },
   hit: function () { this.noise(0.07, 2600, 'highpass', 0.22, 2); },
   playerHurt: function () { this.tone(220, 0.25, 'sawtooth', 0.3, 70); this.noise(0.2, 500, 'lowpass', 0.4, 2); },
@@ -447,7 +467,9 @@ function makeCanvasTexture(w, h, draw, repeatX, repeatY) {
 // RENDERER / SCENE
 // ============================================================
 var renderer = null, scene = null, camera = null;
+var bossAura = null;
 var sunLight = null, hemiLight = null, fogColor = 0xe0b98c;
+var tmpC1 = null, tmpC2 = null, tmpC3 = null;
 var RES = { w: 1, h: 1 };
 
 function qualLevel() {
@@ -476,6 +498,7 @@ function initThree() {
   scene.background = new THREE.Color(fogColor);
   scene.fog = new THREE.Fog(fogColor, 40, QS.fogFar);
   camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerHeight, 0.1, 600);
+  tmpC1 = new THREE.Color(); tmpC2 = new THREE.Color(); tmpC3 = new THREE.Color();
 
   hemiLight = new THREE.HemisphereLight(0xfff2dd, 0x8a6a45, 0.95);
   scene.add(hemiLight);
@@ -526,12 +549,103 @@ function buildSky() {
   sun.position.set(-140, 26, -430);
   scene.add(sun);
   scene.userData.sun = sun;
+  // starfield, fades in at night
+  var starGeo = new THREE.BufferGeometry();
+  var starPos = [];
+  for (var st2 = 0; st2 < 260; st2++) {
+    var th2 = rand(0, Math.PI * 2), ph2 = rand(0.05, 1.15);
+    starPos.push(Math.cos(th2) * Math.sin(ph2) * 470, Math.cos(ph2) * 470, Math.sin(th2) * Math.sin(ph2) * 470);
+  }
+  starGeo.setAttribute('position', new THREE.Float32BufferAttribute(starPos, 3));
+  var stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xd8e0ff, size: 2, transparent: true, opacity: 0, fog: false, sizeAttenuation: false }));
+  scene.add(stars);
+  scene.userData.stars = stars;
 }
 
 // ============================================================
 // WORLD — endless desert + road
 // ============================================================
+// ============================================================
+// ZONES + DAY/NIGHT CYCLE
+// ============================================================
+var ZONES = [
+  { name: 'OPEN FLATS', at: 0,    fog: 0xe0b98c, ground: 0xffffff, road: 0xffffff, mesa: 0x9c7a55, rock: 0x8d7257, sunMul: 1.0,  hemiMul: 1.0,
+    props: ['rock', 'rock', 'tree', 'wreck', 'pole', 'barrel', 'sign', 'fence', 'rock', 'rock'] },
+  { name: 'BADLANDS',   at: 1500, fog: 0xd68e52, ground: 0xffb98a, road: 0xf0d0b0, mesa: 0xa85836, rock: 0x9a5a3a, sunMul: 1.05, hemiMul: 0.9,
+    props: ['rock', 'rock', 'rock', 'rock', 'wreck', 'barrel', 'sign', 'rock', 'rock', 'pole'] },
+  { name: 'ASH FLATS',  at: 3000, fog: 0x8a8478, ground: 0xb0a89a, road: 0xc8c0b4, mesa: 0x7a7268, rock: 0x6e6860, sunMul: 0.8,  hemiMul: 0.75,
+    props: ['wreck', 'wreck', 'barrel', 'barrel', 'rock', 'rock', 'pole', 'fence', 'sign', 'wreck'] },
+  { name: 'NIGHT BASIN', at: 4500, fog: 0x5a6a8a, ground: 0x8a94b0, road: 0x9aa4c0, mesa: 0x5a6478, rock: 0x555f74, sunMul: 0.6,  hemiMul: 0.65,
+    props: ['rock', 'pole', 'fence', 'wreck', 'barrel', 'rock', 'sign', 'pole', 'rock', 'fence'] }
+];
+var DAY_PERIOD = 4200;
+var DAY_KEYS = [
+  { p: 0.00, sky: [1, 1, 1], fog: [1, 1, 1], sun: 1.0, hemi: 1.0, sunO: 1.0, night: 0 },
+  { p: 0.38, sky: [1, 1, 1], fog: [1, 1, 1], sun: 1.0, hemi: 1.0, sunO: 1.0, night: 0 },
+  { p: 0.50, sky: [1.0, 0.62, 0.42], fog: [1.0, 0.74, 0.58], sun: 0.7, hemi: 0.8, sunO: 0.8, night: 0.15 },
+  { p: 0.60, sky: [0.30, 0.38, 0.60], fog: [0.34, 0.40, 0.58], sun: 0.22, hemi: 0.5, sunO: 0.12, night: 1 },
+  { p: 0.86, sky: [0.30, 0.38, 0.60], fog: [0.34, 0.40, 0.58], sun: 0.22, hemi: 0.5, sunO: 0.12, night: 1 },
+  { p: 0.94, sky: [0.95, 0.66, 0.62], fog: [0.92, 0.74, 0.68], sun: 0.6, hemi: 0.75, sunO: 0.7, night: 0.25 },
+  { p: 1.00, sky: [1, 1, 1], fog: [1, 1, 1], sun: 1.0, hemi: 1.0, sunO: 1.0, night: 0 }
+];
+function dayPhaseAt(dist) { return (dist % DAY_PERIOD) / DAY_PERIOD; }
+function daySample(p) {
+  var i = 0;
+  while (i < DAY_KEYS.length - 2 && p >= DAY_KEYS[i + 1].p) { i++; }
+  var a = DAY_KEYS[i], b = DAY_KEYS[i + 1];
+  var t = ease(clamp((p - a.p) / (b.p - a.p), 0, 1));
+  return {
+    sky: [lerp(a.sky[0], b.sky[0], t), lerp(a.sky[1], b.sky[1], t), lerp(a.sky[2], b.sky[2], t)],
+    fog: [lerp(a.fog[0], b.fog[0], t), lerp(a.fog[1], b.fog[1], t), lerp(a.fog[2], b.fog[2], t)],
+    sun: lerp(a.sun, b.sun, t), hemi: lerp(a.hemi, b.hemi, t), sunO: lerp(a.sunO, b.sunO, t), night: lerp(a.night, b.night, t)
+  };
+}
+var zoneScratch = null;
+function applyEnvironment(dt) {
+  var zi = 0;
+  while (zi < ZONES.length - 1 && world.dist >= ZONES[zi + 1].at) { zi++; }
+  if (zi !== world.zoneIdx) {
+    world.zoneIdx = zi;
+    var zl = document.getElementById('zonelabel');
+    if (zl) { zl.textContent = ZONES[zi].name; }
+    if (state.mode === 'play') { UI.warn('ENTERING ' + ZONES[zi].name); AudioSys.gate(); }
+  }
+  var zA = ZONES[world.zoneIdx];
+  var zB = ZONES[Math.min(world.zoneIdx + 1, ZONES.length - 1)];
+  var k = zB !== zA ? clamp((world.dist - (zB.at - 420)) / 420, 0, 1) : 0;
+  var d = daySample(dayPhaseAt(world.dist));
+  if (!zoneScratch) { zoneScratch = { fog: new THREE.Color(), ground: new THREE.Color(), road: new THREE.Color(), mesa: new THREE.Color(), rock: new THREE.Color(), tint: new THREE.Color(), skyT: new THREE.Color(), tmp: new THREE.Color() }; }
+  var s = zoneScratch, f = 1 - Math.exp(-dt * 2.2);
+  s.tint.setRGB(d.fog[0], d.fog[1], d.fog[2]);
+  s.fog.setHex(zA.fog); if (k > 0) { s.fog.lerp(s.tmp.setHex(zB.fog), k); } s.fog.multiply(s.tint);
+  scene.fog.color.lerp(s.fog, f); scene.background.lerp(s.fog, f);
+  s.ground.setHex(zA.ground); if (k > 0) { s.ground.lerp(s.tmp.setHex(zB.ground), k); } s.ground.multiply(s.tint);
+  if (world.groundMat) { world.groundMat.color.lerp(s.ground, f); }
+  s.road.setHex(zA.road); if (k > 0) { s.road.lerp(s.tmp.setHex(zB.road), k); } s.road.multiply(s.tint);
+  if (world.roadMat) { world.roadMat.color.lerp(s.road, f); }
+  s.mesa.setHex(zA.mesa); if (k > 0) { s.mesa.lerp(s.tmp.setHex(zB.mesa), k); } s.mesa.multiply(s.tint);
+  if (world.mesaMat) { world.mesaMat.color.lerp(s.mesa, f); }
+  s.rock.setHex(zA.rock); if (k > 0) { s.rock.lerp(s.tmp.setHex(zB.rock), k); } s.rock.multiply(s.tint);
+  if (world.rockMat) { world.rockMat.color.lerp(s.rock, f); }
+  s.skyT.setRGB(d.sky[0], d.sky[1], d.sky[2]);
+  if (scene.userData.sky) { scene.userData.sky.material.color.lerp(s.skyT, f); }
+  var zSun = zA.sunMul + (zB !== zA ? (zB.sunMul - zA.sunMul) * k : 0);
+  var zHemi = zA.hemiMul + (zB !== zA ? (zB.hemiMul - zA.hemiMul) * k : 0);
+  sunLight.intensity = lerp(sunLight.intensity, 1.15 * d.sun * zSun, f);
+  hemiLight.intensity = lerp(hemiLight.intensity, 0.95 * d.hemi * zHemi, f);
+  if (scene.userData.sun) { scene.userData.sun.material.opacity = lerp(scene.userData.sun.material.opacity, d.sunO, f); }
+  if (scene.userData.stars) {
+    scene.userData.stars.material.opacity = lerp(scene.userData.stars.material.opacity, d.night * 0.9, f);
+    scene.userData.stars.position.set(camera.position.x, 0, camera.position.z);
+  }
+  if (car.lightGlows) {
+    for (var li = 0; li < car.lightGlows.length; li++) { car.lightGlows[li].material.opacity = lerp(car.lightGlows[li].material.opacity, 0.55 * d.night, f); }
+  }
+  PROP_TYPES = zA.props;
+}
+
 var world = {
+  dist: 0, speed: 0, targetSpeed: 0, zoneIdx: 0,
   dist: 0, speed: 0, targetSpeed: 0,
   ground: null, groundMat: null, roadSegs: [], shoulderL: [], shoulderR: [],
   props: [], propPools: {}, mesas: [], nextPropZ: -60, nextMesaZ: -120,
@@ -605,7 +719,8 @@ function buildWorld() {
   world.roadTex = makeRoadTexture();
   world.roadTex.repeat.set(1, 4);
   var roadGeo = new THREE.PlaneGeometry(ROAD_W, ROAD_LEN);
-  var roadMat = new THREE.MeshLambertMaterial({ map: world.roadTex });
+  world.roadMat = new THREE.MeshLambertMaterial({ map: world.roadTex });
+  var roadMat = world.roadMat;
   for (var i = 0; i < 7; i++) {
     var seg = new THREE.Mesh(roadGeo, roadMat);
     seg.rotation.x = -Math.PI / 2;
@@ -630,7 +745,7 @@ function propMeshesFor(type) {
   var g = null, m = null, mesh = null;
   if (type === 'rock') {
     g = new THREE.IcosahedronGeometry(1, 0);
-    m = new THREE.MeshLambertMaterial({ color: 0x8d7257 });
+    m = world.rockMat || (world.rockMat = new THREE.MeshLambertMaterial({ color: 0x8d7257 }));
     mesh = new THREE.Mesh(g, m);
   } else if (type === 'tree') {
     g = new THREE.Group();
@@ -720,7 +835,7 @@ function spawnMesa(z) {
   var it = getProp('mesa');
   if (!it) {
     var geo = new THREE.ConeGeometry(1, 1, 7);
-    var mat = new THREE.MeshLambertMaterial({ color: 0x9c7a55, fog: true });
+    var mat = world.mesaMat || (world.mesaMat = new THREE.MeshLambertMaterial({ color: 0x9c7a55, fog: true }));
     var mesh = new THREE.Mesh(geo, mat);
     scene.add(mesh);
     it = { mesh: mesh, type: 'mesa', active: true };
@@ -765,6 +880,7 @@ function updateWorld(dt) {
   // sky + ground follow camera
   scene.userData.sky.position.set(camera.position.x, 0, camera.position.z);
   world.ground.position.z = camera.position.z;
+  applyEnvironment(dt);
   // sandstorm cycle
   if (!world.stormActive && state.mode === 'play' && world.dist > world.nextStormAt) {
     world.stormActive = true; world.stormT = rand(7, 11);
@@ -779,7 +895,7 @@ function updateWorld(dt) {
     scene.fog.far = lerp(QS.fogFar, 34, k);
     scene.background.setHex(fogColor).lerp(STORM_COLOR, k);
     scene.fog.color.setHex(fogColor).lerp(STORM_COLOR, k);
-    if (world.stormT <= 0) { world.stormActive = false; scene.fog.near = 40; scene.fog.far = QS.fogFar; scene.background.setHex(fogColor); scene.fog.color.setHex(fogColor); }
+    if (world.stormT <= 0) { world.stormActive = false; scene.fog.near = 40; scene.fog.far = QS.fogFar; }
   }
 }
 
@@ -844,6 +960,17 @@ function buildVehicle() {
   car.headlightL = new THREE.Mesh(new THREE.CircleGeometry(0.14, 8), hlMat);
   car.headlightL.position.set(-0.62, 1.05, -2.31); g.add(car.headlightL);
   car.headlightR = car.headlightL.clone(); car.headlightR.position.x = 0.62; g.add(car.headlightR);
+  // headlight glow pools (night)
+  var glowTex = makeSoftCircleTexture('rgba(255,240,190,0.9)', 'rgba(255,220,140,0)');
+  car.lightGlows = [];
+  var gp2 = [[-0.62, 1.05, -2.7], [0.62, 1.05, -2.7]];
+  for (var lg = 0; lg < 2; lg++) {
+    var gs = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, transparent: true, opacity: 0, depthWrite: false }));
+    gs.scale.set(3.4, 2.4, 1);
+    gs.position.set(gp2[lg][0], gp2[lg][1], gp2[lg][2]);
+    g.add(gs);
+    car.lightGlows.push(gs);
+  }
 
   // turret mount on tray
   var turretBase = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.4, 0.3, 10), darkMat);
@@ -953,6 +1080,7 @@ function updateVehicle(dt) {
 // CAMERA
 // ============================================================
 var camShake = 0;
+var hitStop = 0;
 function updateCamera(dt) {
   camShake = Math.max(0, camShake - dt * 2.2);
   var sh = camShake * camShake;
@@ -1110,7 +1238,7 @@ function explodeAt(x, y, z, big) {
   burst('sparks', x, y, z, big ? 14 : 7, big ? 7 : 5, 0.4, 0.5);
   ringBurst(x, z, big ? 9 : 5);
   AudioSys.boom(big);
-  addShake(big ? 0.9 : 0.35);
+  addShake(big ? 0.9 : 0.45);
 }
 
 // floating text sprites (damage numbers etc.)
@@ -1304,7 +1432,7 @@ function damageEnemy(e, dmg, isCrit) {
   spawnFloater(String(Math.round(dmg)), isCrit ? '#ffd23e' : '#ffffff', e.x, 2.0 * t.scale + 0.9, e.z, isCrit ? 2.1 : 1.4);
   if (isCrit) { burst('sparks', e.x, 1.2 * t.scale, e.z, 6, 5, 0.35, 0.4); ringBurst(e.x, e.z, 2.5); }
   burst('sparks', e.x, 1.2 * t.scale, e.z, 2, 3, 0.25, 0.3);
-  if (!e.dying) { e.z -= 0.35; } // stagger knockback
+  if (!e.dying) { e.z -= clamp(0.15 + dmg / 70, 0.2, 0.85); } // stagger knockback
   if (e.hp <= 0) { killEnemy(e, true); }
   else { AudioSys.hit(); }
 }
@@ -1318,6 +1446,8 @@ function killEnemy(e, withLoot) {
     state.kills++;
     SAVE.totals.kills++;
     bumpCombo();
+    hitStop = e.type === 'brute' ? 0.085 : 0.04;
+    if (tut.step === 'gun') { hideTut(); }
     AudioSys.boom(false);
     var sal = Math.round(t.salvage * (1 + SAVE.up.rig * 0.15) * (1 + (state.up.salvage || 0)));
     state.salvageRun += sal;
@@ -1358,42 +1488,62 @@ function trySpawnBoss() {
   boss = e;
   state.bossActive = true;
   state.bossPhase = 1;
-  e.maxHp = 520 + state.bossCount * 260;
+  var bv = BOSS_VARIANTS[state.bossCount % BOSS_VARIANTS.length];
+  state.bossVariant = bv;
+  e.maxHp = Math.round((520 + state.bossCount * 260) * bv.hpMul);
   e.hp = e.maxHp;
   e.x = 0; e.z = -150;
-  e.speed = 6.5;
+  e.speed = 6.5 * bv.speedMul;
   e.mesh.scale.setScalar(3.1);
   e.mesh.position.set(0, 0, -150);
   e.spitCd = 3; e.chargeCd = 6; e.chargeT = 0;
   if (e.bar) e.bar.visible = false;
   state.bossIdx = state.bossCount;
-  UI.warn('THREAT DETECTED — ' + BOSS_NAMES[state.bossCount % BOSS_NAMES.length]);
+  UI.warn('THREAT DETECTED — ' + bv.name);
   AudioSys.bossRoar();
   addShake(0.6);
+  if (!bossAura) {
+    bossAura = new THREE.Sprite(new THREE.SpriteMaterial({ map: FX.fireTex, transparent: true, opacity: 0, depthWrite: false }));
+    bossAura.scale.set(9, 9, 1);
+    scene.add(bossAura);
+  }
+  bossAura.material.color.setHex(bv.aura);
+  bossAura.material.opacity = 0.4;
 }
-var BOSS_NAMES = ['DUNE TYRANT', 'SCRAPMAW', 'THE ASHWALKER', 'RED MATRIARCH'];
+var BOSS_VARIANTS = [
+  { name: 'DUNE TYRANT',   aura: 0xffb14d, hpMul: 1.0,  speedMul: 1.0,  minion: 'crawler',  spitN: 0 },
+  { name: 'SCRAPMAW',      aura: 0x8ab4ff, hpMul: 0.9,  speedMul: 1.18, minion: 'stalker',  spitN: 1 },
+  { name: 'THE ASHWALKER', aura: 0x9cff5e, hpMul: 0.85, speedMul: 1.1,  minion: 'crawler',  spitN: 2 },
+  { name: 'RED MATRIARCH', aura: 0xff4d6d, hpMul: 1.2,  speedMul: 1.05, minion: 'brute',    spitN: 1 }
+];
 function updateBoss(dt) {
+  var bv = state.bossVariant || BOSS_VARIANTS[0];
   if (!boss || !boss.active) {
     if (state.bossActive && (!boss || !boss.active)) { bossDefeated(); }
     return;
   }
-  if (boss.dying) { UI.hideBoss(); return; }
+  if (boss.dying) { UI.hideBoss(); if (bossAura) { bossAura.material.opacity = 0; } return; }
   var dx = car.x - boss.x;
   var closing = (world.speed + boss.speed) * dt;
   boss.z += closing;
   boss.x += clamp(dx, -1, 1) * boss.speed * 0.4 * dt;
   boss.mesh.position.set(boss.x, Math.abs(Math.sin(world.dist * 0.2)) * 0.3, boss.z);
   boss.mesh.rotation.y = Math.PI + clamp(dx, -1, 1) * 0.4;
+  if (bossAura && bossAura.material.opacity > 0) {
+    bossAura.position.set(boss.x, 2.4, boss.z);
+    bossAura.scale.setScalar(8.5 + Math.sin(performance.now() * 0.004) * 1.2);
+    bossAura.material.opacity = 0.34 + Math.sin(performance.now() * 0.006) * 0.08;
+  }
   // boss health bar (HUD)
-  UI.bossBar(clamp(boss.hp / boss.maxHp, 0, 1), BOSS_NAMES[state.bossIdx % BOSS_NAMES.length]);
+  UI.bossBar(clamp(boss.hp / boss.maxHp, 0, 1), bv.name);
   // phases
   var frac = boss.hp / boss.maxHp;
   if (state.bossPhase === 1 && frac < 0.5) {
     state.bossPhase = 2;
-    UI.warn(BOSS_NAMES[state.bossIdx % BOSS_NAMES.length] + ' IS ENRAGED');
+    UI.warn(bv.name + ' IS ENRAGED');
     AudioSys.bossRoar();
     boss.speed += 1.5;
-    for (var s = 0; s < 2; s++) { spawnEnemy('crawler', boss.z - rand(4, 12)); }
+    for (var s = 0; s < 2; s++) { spawnEnemy(bv.minion, boss.z - rand(4, 12)); }
   }
   // attacks
   boss.spitCd -= dt; boss.chargeCd -= dt;
@@ -1410,7 +1560,7 @@ function updateBoss(dt) {
   }
   if (boss.spitCd <= 0) {
     boss.spitCd = state.bossPhase === 2 ? rand(1.6, 2.6) : rand(2.8, 4);
-    var n = state.bossPhase === 2 ? 3 : 2;
+    var n = (state.bossPhase === 2 ? 3 : 2) + bv.spitN;
     for (var i2 = 0; i2 < n; i2++) {
       spawnEnemyProjectile(boss.x + rand(-0.6, 0.6), 2.2, boss.z - 1, car.x + rand(-1.2, 1.2));
     }
@@ -1433,6 +1583,8 @@ function bossDefeated() {
   spawnPickup('repair', car.x + rand(-2, 2), -6, 40);
   spawnFloater('+' + (90 + state.bossIdx * 40) + ' SALVAGE', '#ffd23e', car.x, 3, -8, 2.4);
   UI.hideBoss();
+  if (bossAura) { bossAura.material.opacity = 0; }
+  hitStop = 0.12;
   UI.warn('THREAT ELIMINATED');
   AudioSys.levelup();
   SAVE.totals.boss++;
@@ -1475,7 +1627,7 @@ function updateProjectiles(dt) {
 // ============================================================
 // WEAPON
 // ============================================================
-var gun = { cd: 0, fireRate: 0.14, dmg: 12, range: 58, heat: 0 };
+var gun = { cd: 0, fireRate: 0.14, dmg: 12, range: 58, heat: 0, recoil: 0 };
 var tracers = [];
 var tracerGeo = new THREE.BoxGeometry(0.05, 0.05, 1);
 var tracerMat = new THREE.MeshBasicMaterial({ color: 0xffd870 });
@@ -1517,6 +1669,8 @@ function updateGun(dt) {
   }
   car.turretYaw = lerp(car.turretYaw, turretYawTarget, 1 - Math.exp(-dt * 12));
   car.turret.rotation.y = car.turretYaw;
+  gun.recoil = Math.max(0, gun.recoil - dt * 2.6);
+  car.turret.position.z = 1.5 + gun.recoil * 0.4;
   gun.cd -= dt;
   if (gun.cd <= 0 && state.mode === 'play') {
     gun.cd = gun.fireRate / (1 + (state.up.firerate || 0));
@@ -1532,7 +1686,7 @@ function updateGun(dt) {
   }
   if (muzzleSprite.material.opacity > 0) {
     muzzleSprite.material.opacity = Math.max(0, muzzleSprite.material.opacity - dt * 12);
-    var ms = 0.9 + (1 - muzzleSprite.material.opacity) * 0.6;
+    var ms = 1.25 + (1 - muzzleSprite.material.opacity) * 0.6;
     muzzleSprite.scale.set(ms, ms, 1);
   }
 }
@@ -1541,6 +1695,7 @@ function fireAt(target) {
   var muzPos = new THREE.Vector3();
   car.gunMuzzle.getWorldPosition(muzPos);
   muzzleSprite.material.opacity = 0.9;
+  gun.recoil = Math.min(0.55, gun.recoil + 0.16); addShake(0.04);
   var hitX = target.x + rand(-0.25, 0.25), hitZ = target.z, hitY = 1.0 * ENEMY_TYPES[target.type].scale;
   // place a tracer
   for (var i = 0; i < tracers.length; i++) {
@@ -1557,7 +1712,7 @@ function fireAt(target) {
     }
   }
   var isCrit = Math.random() < 0.1 + (state.up.crit || 0);
-  var dmg = (gun.dmg + SAVE.up.ammo * 4) * (1 + (state.up.dmg || 0)) * (isCrit ? 3 : 1);
+  var dmg = (gun.dmg + SAVE.up.ammo * 4) * (1 + (state.up.dmg || 0)) * (1 + SAVE.level * 0.02) * (isCrit ? 3 : 1);
   damageEnemy(target, dmg, isCrit);
   burst('sparks', hitX, hitY, hitZ, 2, 3, 0.25, 0.3);
   if (isCrit) { AudioSys.critSfx(); state.critsTaken++; }
@@ -1567,6 +1722,7 @@ function fireAhead() {
   var muzPos = new THREE.Vector3();
   car.gunMuzzle.getWorldPosition(muzPos);
   muzzleSprite.material.opacity = 0.7;
+  gun.recoil = Math.min(0.55, gun.recoil + 0.1);
   var to = new THREE.Vector3(muzPos.x + car.turretYaw * -8, 1.6, muzPos.z - 60);
   for (var i = 0; i < tracers.length; i++) {
     var tr = tracers[i];
@@ -1725,7 +1881,7 @@ function updateGates(dt) {
     g.grp.position.z = g.z;
     var pulse = 0.6 + Math.abs(Math.sin(performance.now() * 0.004)) * 0.4;
     if (g.pl) { g.pl.material.opacity = pulse; g.pr.material.opacity = pulse; }
-    if (!g.passed && !g.warned && g.z > -60) { g.warned = true; UI.warn('GATE AHEAD - PICK A LANE'); }
+    if (!g.passed && !g.warned && g.z > -60) { g.warned = true; UI.warn('GATE AHEAD - PICK A LANE'); if (!SAVE.tut && tut.step !== 'steer') { showTut('gate'); } }
     if (!g.passed && g.z > 1.5) {
       g.passed = true;
       var up = car.x < 0 ? g.a : g.b;
@@ -1756,7 +1912,7 @@ var state = {
 };
 
 function resetRunState() {
-  state.hp = state.maxHp = 100 + SAVE.up.plating * 15;
+  state.hp = state.maxHp = Math.round((100 + SAVE.up.plating * 15) * (1 + SAVE.level * 0.02));
   state.dist = 0;
   state.kills = 0; state.salvageRun = 0;
   state.up = {};
@@ -1777,6 +1933,10 @@ function resetRunState() {
   for (var g = 0; g < gates.length; g++) { scene.remove(gates[g].grp); }
   gates = [];
   if (boss) { boss = null; }
+  if (bossAura) { bossAura.material.opacity = 0; }
+  world.zoneIdx = 0;
+  var zl = document.getElementById('zonelabel');
+  if (zl) { zl.textContent = ZONES[0].name; }
   UI.hideBoss();
   document.getElementById('redvig').style.opacity = '0';
 }
@@ -1791,6 +1951,7 @@ function startRun() {
   AudioSys.setMode('play');
   UI.showOnly('hud');
   UI.warn('SURVIVE THE DUSTLINE');
+  if (!SAVE.tut) { showTut('steer'); }
 }
 
 function damagePlayer(dmg, sx, sz) {
@@ -1829,10 +1990,15 @@ function gameOver() {
   if (newBest) { SAVE.best = Math.floor(state.dist); }
   SAVE.totals.runs++;
   if (SAVE.totals.runs >= 10) { setTimeout(function () { unlockAch('runs10'); }, 300); }
+  var xpEarned = state.kills * 2 + state.bossCount * 50 + Math.floor(state.dist / 100);
+  var levelsGained = grantXp(xpEarned);
+  var firstRun = !SAVE.tut;
+  if (!SAVE.tut) { SAVE.tut = true; }
   persist();
   UI.showGameOver({
     dist: Math.floor(state.dist), kills: state.kills, salvage: earned,
-    best: SAVE.best, newBest: newBest
+    best: SAVE.best, newBest: newBest, xpEarned: xpEarned,
+    levelsGained: levelsGained, firstRun: firstRun
   });
 }
 
@@ -1958,6 +2124,7 @@ var UI = {
       this.els[screens[i]].style.display = (screens[i] === id) ? 'flex' : 'none';
     }
     this.els.hud.style.display = (id === 'hud') ? 'block' : 'none';
+    if (id === 'menu') { this.updateMenuStats(); }
   },
   updateHUD: function () {
     this.els.hpFill.style.width = clamp(state.hp / state.maxHp * 100, 0, 100) + '%';
@@ -2004,6 +2171,9 @@ var UI = {
       '<div class="orow"><span>BEST COMBO</span><b>x' + combo.best + '</b></div>' +
       '<div class="orow"><span>GATES TAKEN</span><b>' + state.gatesTaken + '</b></div>' +
       '<div class="orow"><span>SALVAGE EARNED</span><b>' + s.salvage + '</b></div>' +
+      (s.levelsGained > 0 ? '<div class="orow"><span>LEVEL UP</span><b>NOW LVL ' + (SAVE.level + 1) + '</b></div>' : '') +
+      '<div class="orow"><span>XP EARNED</span><b>+' + s.xpEarned + '</b></div>' +
+      (s.firstRun ? '<div class="orow"><span>TIP</span><b>SALVAGE BANKS — SPEND IT IN THE GARAGE</b></div>' : '') +
       '<div class="orow"><span>RUN TIME</span><b>' + mins + ':' + (secs < 10 ? '0' : '') + secs + '</b></div>' +
       '<div class="orow"><span>BEST</span><b>' + fmtDist(s.best) + '</b></div>';
     this.showOnly('over');
@@ -2018,6 +2188,10 @@ var UI = {
   updateMenuStats: function () {
     this.els.menuBest.textContent = 'BEST ' + fmtDist(SAVE.best);
     this.els.menuSalvage.textContent = SAVE.salvage + ' SCRAP';
+    var lv = document.getElementById('menuLevel');
+    if (lv) { lv.textContent = 'LVL ' + (SAVE.level + 1) + ' · ' + Math.floor(SAVE.xp / xpNeed(SAVE.level) * 100) + '%'; }
+    var xf = document.getElementById('xpFill');
+    if (xf) { xf.style.width = clamp(SAVE.xp / xpNeed(SAVE.level) * 100, 0, 100) + '%'; }
   }
 };
 
@@ -2112,6 +2286,34 @@ function quitToMenu() {
 }
 
 // ============================================================
+// FIRST-RUN TUTORIAL
+// ============================================================
+var TUT_TEXT = {
+  steer: 'STEER: A / D, ARROW KEYS, DRAG OR CONTROLLER',
+  gun: 'YOUR GUN FIRES ON ITS OWN — JUST KEEP DRIVING',
+  gate: 'GATES UPGRADE YOU — DRIVE THROUGH A SIDE'
+};
+var tut = { step: '', t: 0 };
+function showTut(key) {
+  if (SAVE.tut) { return; }
+  var el = document.getElementById('tut');
+  if (!el) { return; }
+  tut.step = key; tut.t = 4.5;
+  el.textContent = TUT_TEXT[key];
+  el.style.opacity = '1';
+}
+function hideTut() {
+  tut.step = '';
+  var el = document.getElementById('tut');
+  if (el) { el.style.opacity = '0'; }
+}
+function updateTut(dt) {
+  if (!tut.step) { return; }
+  tut.t -= dt;
+  if (tut.t <= 0) { hideTut(); }
+}
+
+// ============================================================
 // INPUT
 // ============================================================
 var Input = { steer: 0, steerTarget: 0, touchActive: false, touchX0: 0, keys: {} };
@@ -2168,6 +2370,7 @@ function loop(now) {
   requestAnimationFrame(loop);
   var dt = Math.min(0.05, (now - lastT) / 1000);
   lastT = now;
+  if (hitStop > 0) { hitStop -= dt; dt = dt * 0.14; }
   if (state.mode === 'play') {
     updateInput(dt);
     updateWorld(dt);
@@ -2185,6 +2388,8 @@ function loop(now) {
     updateDebris(dt);
     updateDying(dt);
     updateCombo(dt);
+    updateTut(dt);
+    if (tut.step === 'steer' && (Math.abs(Input.steer) > 0.35 || Math.abs(car.vx) > 2)) { hideTut(); showTut('gun'); }
     trySpawnBoss();
     var intensity = clamp(state.dist / 4000, 0, 1);
     AudioSys.musicTick(dt, intensity);
